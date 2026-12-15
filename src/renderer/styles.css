@@ -120,6 +120,8 @@ button { font: inherit; cursor: pointer; }
 .row .path { flex: 1; min-width: 0; padding: 8px 12px; }
 .copy { background: none; border: 1px solid var(--d); color: var(--t); border-radius: 2px; padding: 0 18px; font-weight: 600; min-width: 84px; transition: border-color .15s, color .15s; }
 .copy:hover { border-color: var(--g); color: var(--g); }
+.open { background: var(--g); border: 1px solid var(--g); color: var(--k); border-radius: 2px; padding: 0 22px; font-weight: 700; min-width: 84px; transition: background .15s, border-color .15s; }
+.open:hover { background: var(--g2); border-color: var(--g2); }
 .fd { display: none; }
 #res-dir { display: none; }
 code { color: var(--m); font-size: .92em; overflow-wrap: anywhere; }
@@ -149,7 +151,7 @@ details li { margin: 4px 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn, .zone, .zone::before, .strip i, .steps li.on::before, .path, .copy {
+  .btn, .zone, .zone::before, .strip i, .steps li.on::before, .path, .copy, .open {
     animation: none;
     transition: none;
   }

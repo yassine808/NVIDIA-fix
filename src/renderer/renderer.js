@@ -170,6 +170,20 @@
       input.value = entry.path;
       tpl.querySelector('.fd').textContent = entry.detail;
       input.addEventListener('click', function () { input.select(); });
+      var openBtn = tpl.querySelector('.open');
+      if (api?.openPath) {
+        var openFailed = function () {
+          openBtn.textContent = 'Open failed';
+          setTimeout(function () { openBtn.textContent = 'Open'; }, 1400);
+        };
+        // openPath resolves with an empty string on success and the OS error text
+        // otherwise (shell.openPath contract), so both paths are handled.
+        openBtn.addEventListener('click', function () {
+          api.openPath(entry.path).then(function (err) { if (err) openFailed(); }).catch(openFailed);
+        });
+      } else {
+        openBtn.hidden = true;
+      }
       tpl.querySelector('.copy').addEventListener('click', function (e) {
         copyPath(e.target.parentElement.querySelector('.path'));
         e.target.textContent = 'Copied';

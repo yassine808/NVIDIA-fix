@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.2 - 2026-12-15
+
+### Added
+
+- `Open` button next to every saved file on the result page. It opens the file
+  with the default app through the existing `shell:open-path` IPC, which only
+  resolves paths from this session's own outputs. If the OS refuses, the button
+  briefly reads `Open failed`.
+- Fresh `home.png` / `result.png` screenshots captured from the real window.
+
+### Changed
+
+- Version bumped to `1.2.2` (`package.json`, `package-lock.json`,
+  `src/engine/types.ts`).
+- `NVIDIA-Fix-1.2.2.exe` replaces the 1.2.1 build.
+
 ## 1.2.1 - 2026-10-31
 
 Closing the remaining SonarCloud findings, plus a clearer installer name.
