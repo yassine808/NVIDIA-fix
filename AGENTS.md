@@ -164,6 +164,22 @@ not file damage), no unclassified output, no retry attempts needed.
 
 ## Mission log
 
+### 2026-12-15 — session 8: 1.2.2 shipped (Open button, new exe, new release)
+
+- The pending renderer edit became the release: every saved file on the result
+  page has an **Open** button (`api.openPath` -> `shell:open-path`, still
+  limited to this session's `producedFiles`). Version bumped to 1.2.2 in
+  `package.json`, `package-lock.json` and `src/engine/types.ts`; CHANGELOG
+  updated. Recovery engine untouched, so every number above still stands.
+- Screenshots re-captured from the real window with `npm run smoke -- --path
+  "recovery\Arc_Raiders corrupted.mp4" --shot docs\screenshots` (stale
+  `.clean*` outputs removed first so filenames read `.clean.mp4`): lost 1:54.03,
+  recovered 3:05.98, 11,000 damaged samples, 0 decode errors.
+- Published `release\NVIDIA-Fix-1.2.2.exe` (165,402,852 B, SHA-256
+  `F1A65B21…3550248`) as tag/release **v1.2.2** with home.png + result.png.
+  Verified: tests 16/16, packaged engine + asar report 1.2.2, release is Latest,
+  CI green on `fde9c7f`.
+
 ### 2026-10-31 — session 7: the engine is TypeScript, the Python app is gone
 
 - `src/engine/` now holds the whole recovery engine: AVCC sample analysis,

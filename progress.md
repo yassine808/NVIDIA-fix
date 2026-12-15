@@ -31,6 +31,8 @@
 - [x] Give the CI jobs plain names (no `1 /` prefixes).
 - [x] Clear all 103 SonarCloud issues (forensics Python, renderer, smoke
       harness, TypeScript engine/main/cli).
+- [x] Ship 1.2.2: Open button on saved files, fresh screenshots, new exe, new
+      release.
 
 ## Environment rules
 
@@ -38,6 +40,29 @@
   **BelowNormal** priority, `-threads 2` max, and **no GPU/hwaccel** paths.
 
 ## Log
+
+### 2026-12-15 — 1.2.2: Open button, fresh screenshots, release
+
+- Goal: ship the pending renderer work (an Open button per saved file), recapture
+  the screenshots, build a new exe, and cut a new tag + release.
+- Done: version `1.2.2` in `package.json`, `package-lock.json` (which was still
+  at 1.2.0) and `src/engine/types.ts`; CHANGELOG entry. Result page rows now
+  carry **Open** next to **Copy**, calling `api.openPath`, which still resolves
+  the path through the `producedFiles` allowlist in `main.ts`. Deleted the two
+  stale `.clean*` output sets first so the screenshots show `.clean.mp4` instead
+  of `.clean-3.mp4`; re-captured `docs/screenshots/home.png` and `result.png`
+  from the real window on the real Arc Raiders recording (lost 1:54.03,
+  recovered 3:05.98, 11,000 damaged samples, 0 decode errors).
+  Built `release\NVIDIA-Fix-1.2.2.exe` (165,402,852 B, SHA-256
+  `F1A65B215597F1F13319EA4B2B0F484B67BD81CC5E67676B3D0CDA8133550248`).
+- Verified: `npm run build` clean; `npm test` 16/16; CLI `--version` prints
+  `nvidia-fix 1.2.2`; packaged `resources/engine` CLI and `app.asar` both report
+  1.2.2; exe VersionInfo FileVersion/ProductVersion = 1.2.2; `npm run smoke`
+  passed on the real recording and printed the three Open buttons; release
+  **v1.2.2** is Latest with three assets (exe, home.png, result.png); CI green on
+  `fde9c7f`. README image paths did not change, so the new screenshots render
+  there without edits.
+- Next: nothing in flight.
 
 ### 2026-10-31 — 1.2.1: the last 29 Sonar findings + the packaged exe
 
