@@ -1,18 +1,22 @@
 /*
- * End-to-end smoke test for the Electron UI.
+ * End-to-end smoke test for the desktop UI (WebView2 + Rust backend).
  *
- * Launches the real app with remote debugging, drives the renderer through the
- * Chrome DevTools Protocol, starts a recovery, and waits for the result page.
- * Uses only Node built-ins. Example:
+ * Launches the real app with WebView2 remote debugging, drives the renderer
+ * through the Chrome DevTools Protocol, starts a recovery, and waits for the
+ * result page. Uses only Node built-ins. Example:
  *
- *   npm run smoke -- --path "recovery\Arc_Raiders corrupted.mp4"
+ *   node scripts/smoke-ui.js --path "recovery\Arc_Raiders corrupted.mp4"
+ *
+ * Set NVIDIA_FIX_EXE to test a specific build (default: target/release).
  */
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const APP_DIR = path.resolve(__dirname, "..");
-const ELECTRON = require("electron");
+const EXE =
+  process.env.NVIDIA_FIX_EXE ||
+  path.join(APP_DIR, "target", "release", process.platform === "win32" ? "nvidia-fix-desktop.exe" : "nvidia-fix-desktop");
 const PORT = 9333;
 // Absolute path: the system directory is fixed and not writable by a standard
 // user, unlike whatever PATH happens to point at. SystemRoot is the OS's own
@@ -28,13 +32,24 @@ const videoPath = arg("path", "");
 const timeoutMs = Number(arg("timeout", "600000"));
 // Optional: --shot <dir> writes home.png and result.png from the real window.
 const shotDir = arg("shot", "");
+// Optional: --video-only turns the Extra files switch off and expects one file.
+const videoOnly = process.argv.includes("--video-only");
+const startedAt = Date.now();
 if (!videoPath) {
   console.error("Usage: node scripts/smoke-ui.js --path <video> [--timeout ms]");
   process.exit(2);
 }
+if (!fs.existsSync(EXE)) {
+  console.error(`Desktop executable not found: ${EXE}\nBuild it with: cargo build --release`);
+  process.exit(2);
+}
 
-const child = spawn(ELECTRON, [".", `--remote-debugging-port=${PORT}`], {
+const child = spawn(EXE, [], {
   cwd: APP_DIR,
+  env: {
+    ...process.env,
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT} --remote-allow-origins=*`,
+  },
   stdio: ["ignore", "pipe", "pipe"],
   windowsHide: true,
 });
@@ -91,11 +106,11 @@ async function findTarget() {
         );
         return page?.webSocketDebuggerUrl ? page : null;
       } catch {
-        // Electron is still starting.
+        // WebView2 is still starting.
         return null;
       }
     },
-    { timeoutMs: 30000, intervalMs: 400, timeoutMessage: "The Electron window never exposed a debugging target." }
+    { timeoutMs: 30000, intervalMs: 400, timeoutMessage: "The desktop window never exposed a debugging target." }
   );
 }
 
@@ -237,17 +252,100 @@ async function capture(cdp, name) {
   console.log(`screenshot: ${file}`);
 }
 
-async function startRecovery(cdp) {
-  return cdp.evaluate(`(() => {
+const HOME_PREVIEW_STATE = `(() => {
+  const wrap = document.getElementById('home-preview');
+  const video = document.getElementById('home-video');
+  return {
+    shown: Boolean(wrap && !wrap.hidden),
+    src: video ? video.currentSrc || video.src || '' : '',
+    readyState: video ? video.readyState : 0,
+    networkState: video ? video.networkState : 0,
+    error: video && video.error ? video.error.code + ': ' + video.error.message : '',
+    width: video ? video.videoWidth : 0,
+    height: video ? video.videoHeight : 0,
+    duration: video ? video.duration : 0,
+    currentTime: video ? video.currentTime : 0,
+    extraLabel: document.getElementById('extras-state')?.textContent || '',
+  };
+})()`;
+
+async function selectVideo(cdp) {
+  await cdp.evaluate(`(() => {
     const input = document.getElementById('video_path');
     input.value = ${JSON.stringify(videoPath)};
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    const extras = document.getElementById('include_extras');
+    if (extras) {
+      extras.checked = ${videoOnly ? "false" : "true"};
+      extras.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    return true;
+  })()`);
+  let lastHome = null;
+  const state = await poll(
+    async () => {
+      const current = await cdp.evaluate(HOME_PREVIEW_STATE);
+      lastHome = current;
+      return current.shown && current.readyState >= 2 && current.width > 0 ? current : null;
+    },
+    {
+      timeoutMs: 30000,
+      intervalMs: 300,
+      timeoutMessage: "The selected recording never previewed in the home screen.",
+      detail: () => ` last state: ${JSON.stringify(lastHome)}`,
+    }
+  );
+  console.log(
+    `home preview OK: ${state.width}x${state.height}, source ${state.src.split('/').slice(0, 3).join('/')}/...`
+  );
+  console.log(`extra files switch: ${videoOnly ? "off" : "on"} - ${state.extraLabel}`);
+  return state;
+}
+
+async function startRecovery(cdp) {
+  return cdp.evaluate(`(() => {
     document.querySelector('input[name=full_decode]').checked = true;
     const go = document.getElementById('go');
     if (go.disabled) throw new Error('Recover button stayed disabled.');
     go.click();
     return true;
   })()`);
+}
+
+const RESULT_PREVIEW_STATE = `(() => {
+  const wrap = document.getElementById('res-preview-wrap');
+  const video = document.getElementById('res-video');
+  return {
+    shown: Boolean(wrap && !wrap.hidden),
+    readyState: video ? video.readyState : 0,
+    networkState: video ? video.networkState : 0,
+    error: video && video.error ? video.error.code + ': ' + video.error.message : '',
+    width: video ? video.videoWidth : 0,
+    height: video ? video.videoHeight : 0,
+    duration: video ? video.duration : 0,
+    currentTime: video ? video.currentTime : 0,
+    files: document.querySelectorAll('#res-files .file').length,
+    labels: Array.from(document.querySelectorAll('#res-files .file-label')).map((el) => el.textContent),
+  };
+})()`;
+
+async function waitForResultPreview(cdp) {
+  let lastResult = null;
+  const state = await poll(
+    async () => {
+      const current = await cdp.evaluate(RESULT_PREVIEW_STATE);
+      lastResult = current;
+      return current.shown && current.readyState >= 2 && current.width > 0 ? current : null;
+    },
+    {
+      timeoutMs: 30000,
+      intervalMs: 300,
+      timeoutMessage: "The recovered video never previewed on the result page.",
+      detail: () => ` last state: ${JSON.stringify(lastResult)}`,
+    }
+  );
+  console.log(`result preview OK: ${state.width}x${state.height}, ${state.files} saved file(s): ${state.labels.join(", ")}`);
+  return state;
 }
 
 const RESULT_STATE = `(() => {
@@ -282,6 +380,8 @@ async function waitForResult(cdp) {
 async function main() {
   const cdp = await openSession();
   await waitForHome(cdp);
+  console.log(`launch: home UI ready ${Date.now() - startedAt} ms after process start`);
+  await selectVideo(cdp);
   await capture(cdp, "home.png");
 
   await startRecovery(cdp);
@@ -290,6 +390,17 @@ async function main() {
   const text = state.page || "";
   if (!/Clean video/i.test(text)) {
     throw new Error("The result page did not list the recovered video.");
+  }
+  const preview = await waitForResultPreview(cdp);
+  if (videoOnly) {
+    if (preview.files !== 1 || !preview.labels.includes("Clean video")) {
+      throw new Error(`Extra files switch was off but the result listed: ${preview.labels.join(", ")}`);
+    }
+    if (/Early audio|Recovery report/.test(text)) {
+      throw new Error("Extra files switch was off but the extra files still appeared.");
+    }
+  } else if (!preview.labels.includes("Early audio") || !preview.labels.includes("Recovery report")) {
+    throw new Error(`Extra files switch was on but files were: ${preview.labels.join(", ")}`);
   }
   console.log("\n--- result page ---");
   console.log(text.replace(/\n{2,}/g, "\n").trim());

@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.3.0 - 2026-12-29
+
+### Changed
+
+- **Rewritten in Rust + WebView2.** The recovery engine and the desktop host
+  are Rust; the existing HTML/CSS/JS UI is embedded in the executable and
+  served to a native WebView2 window. Node, Electron and the TypeScript engine
+  are gone from the app runtime. Launch is much faster than the Electron build
+  and heavy ffmpeg runs still start at BelowNormal priority with no GPU paths.
+- CLI version is `nvidia-fix 1.3.0`; `fix` gains `--video-only` to write only
+  the recovered clean video (no early audio, no JSON report).
+- Bundled ffmpeg is extracted lazily on the first preview or recovery instead
+  of at launch, so the desktop window opens immediately.
+
+### Added
+
+- **In-app preview.** The home screen previews the selected recording (for a
+  damaged recording it starts at the first clean keyframe instead of the broken
+  opening); the result page previews the recovered clean video. Media streams
+  from a local loopback HTTP range server, so seeking works without loading the
+  whole file.
+- **Extra files switch** on the home screen: export the final video plus the
+  old audio and report (default), or the final video only.
+- Rust regression tests for the engine (`tests/engine.rs`) and preview range
+  handling; CI jobs now run `cargo fmt`, `clippy`, `cargo test` and build the
+  Rust desktop app.
+
 ## 1.2.2 - 2026-12-15
 
 ### Added

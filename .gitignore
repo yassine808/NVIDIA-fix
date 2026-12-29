@@ -4,6 +4,7 @@ __pycache__/
 venv/
 instance/
 .pytest_cache/
+target/
 dist/
 release/
 .stage/
@@ -25,3 +26,6 @@ video test/
 !build/
 !build/icon.ico
 !build/icon.png
+
+# Rust binaries live under src/bin; some global ignore lists treat bin/ as output
+!src/bin/

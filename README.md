@@ -11,8 +11,8 @@
 Pick a broken ShadowPlay clip. Press **Recover video**. You get:
 
 - `clip.clean.mp4` — the good part, copied (not re-encoded)
-- `clip.clean.audio.m4a` — the sound from the broken part
-- `clip.clean.report.json` — proof of what happened
+- `clip.clean.audio.m4a` — the sound from the broken part (optional)
+- `clip.clean.report.json` — proof of what happened (optional)
 
 ![NVIDIA-Fix result screen](docs/screenshots/result.png)
 
@@ -21,8 +21,13 @@ Your original is never changed.
 ## How to use it
 
 1. Download `NVIDIA-Fix.exe` from [Releases](https://github.com/yassine808/NVIDIA-fix/releases/latest) and run it.
-2. Drop your recording on the window (or browse / paste the path).
-3. Click **Recover video** and wait.
+2. Drop your recording on the window (or browse / paste the path). A preview of
+   the selected recording appears in the app.
+3. Choose what to save with the **Extra files** switch: leave it on to export
+   the final video plus the old audio and the JSON report, or turn it off for
+   the final video only.
+4. Click **Recover video** and wait. The result page previews the recovered
+   clean video and lists the saved files.
 
 The app shows how much was lost and how much was recovered, then lists the saved files.
 
@@ -34,19 +39,30 @@ exists and tells you exactly what was destroyed. It never fakes the missing part
 
 ## Requirements
 
-Windows 10 or 11. ffmpeg is included — nothing to install.
+Windows 10 or 11 with the WebView2 Runtime (included with Windows 11 and
+current Windows 10). ffmpeg is embedded in the release exe — nothing else to
+install.
 
 ## Build from source
 
+The app runtime is 100% Rust: the recovery engine and the desktop host are
+Rust, and the UI is the HTML/CSS/JS in `ui/`, embedded into the executable and
+served to the WebView2 window over a custom protocol. There is no Node,
+Electron or Python in the app runtime.
+
 ```powershell
-npm install
-npm start          # run the app
-npm run dist       # build release\NVIDIA-Fix-<version>.exe
-npm test           # engine tests
+cargo build --release --bin nvidia-fix --bin nvidia-fix-desktop
+cargo test                                        # engine + desktop tests
+cargo run --bin nvidia-fix -- fix "clip.mp4"      # CLI
+cargo run --bin nvidia-fix-desktop                # desktop window
+
+# Single self-contained exe (embeds ffmpeg/ffprobe from recovery/tools/ff):
+powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1
+# -> release\NVIDIA-Fix-1.3.0.exe
 ```
 
-The app is Electron + TypeScript. The recovery engine lives in `src/engine/`.
-`npm run dist` needs internet once, to download ffmpeg.
+`scripts\smoke-ui.js` drives the real WebView2 window over the Chrome DevTools
+Protocol and is used for UI verification.
 
 ## License
 

@@ -54,9 +54,12 @@
   var home = $('#home'), result = $('#result');
   var form = $('#fix-form');
   var zone = $('#zone'), picker = $('#file'), path = $('#video_path'), go = $('#go'), note = $('#note');
+  var includeExtras = $('#include_extras'), extrasState = $('#extras-state');
+  var homePreview = $('#home-preview'), homeVideo = $('#home-video');
+  var resPreview = $('#res-preview-wrap'), resVideo = $('#res-video');
   var ticks = strip($('#strip'));
   var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var file = null, scan, advance;
+  var file = null, pickedSize = 0, scan, advance, previewSeq = 0, previewTimer;
 
   function size(n) { return n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : Math.max(1, Math.round(n / 1e6)) + ' MB'; }
   function base(v) { return v.trim().replace(/^["']|["']$/g, '').split(/[\\/]/).pop(); }
@@ -66,22 +69,101 @@
     var name = file ? file.name : base(path.value);
     zone.dataset.state = name ? 'ready' : 'idle';
     $('#name').textContent = name;
-    $('#size').textContent = file ? size(file.size) : 'On this PC';
+    $('#size').textContent = file ? size(file.size) : (pickedSize ? size(pickedSize) : 'On this PC');
     $('#out').textContent = name.replace(/\.[^.]+$/, '') + '.clean.mp4';
     go.disabled = !name;
   }
 
+  function updateExtrasLabel() {
+    var on = !includeExtras || includeExtras.checked;
+    if (extrasState) {
+      extrasState.textContent = on
+        ? 'Final video + old audio + report'
+        : 'Final video only (.clean.mp4)';
+    }
+  }
+  if (includeExtras) includeExtras.addEventListener('change', updateExtrasLabel);
+  updateExtrasLabel();
+
+  // In-app previews: the desktop host serves registered local media over a
+  // loopback URL with HTTP Range support, so the video element streams it
+  // without loading the recording into memory.
+  function clearHomePreview() {
+    previewSeq++;
+    clearTimeout(previewTimer);
+    homePreview.hidden = true;
+    homeVideo.pause();
+    homeVideo.removeAttribute('src');
+    homeVideo.removeAttribute('data-start');
+    homeVideo.load();
+  }
+  function showHomePreview(target) {
+    var p = (target || '').trim().replace(/^["']|["']$/g, '');
+    clearTimeout(previewTimer);
+    if (!p || !/\.(mp4|mov|m4v)$/i.test(p) || !api?.preview) {
+      clearHomePreview();
+      return;
+    }
+    var seq = ++previewSeq;
+    var start = api.previewStart ? api.previewStart(p).catch(function () { return 0; }) : Promise.resolve(0);
+    Promise.all([api.preview(p), start]).then(function (res) {
+      if (seq !== previewSeq) return;
+      homeVideo.dataset.start = String(Number(res[1]) || 0);
+      homeVideo.src = res[0];
+      homeVideo.load();
+      homePreview.hidden = false;
+    }).catch(function () {
+      if (seq !== previewSeq) return;
+      clearHomePreview();
+    });
+  }
+  function clearResultPreview() {
+    resPreview.hidden = true;
+    resVideo.pause();
+    resVideo.removeAttribute('src');
+    resVideo.load();
+  }
+  // Preload="metadata" stops at the header; seeking slightly in makes the
+  // browser fetch and paint a real frame, so the preview is not a black box.
+  // For a recording with a damaged start the home preview seeks to the first
+  // clean keyframe instead of decoding the broken opening.
+  function showFirstFrame(video) {
+    video.addEventListener('loadedmetadata', function () {
+      if (video.currentTime !== 0 || !isFinite(video.duration) || video.duration <= 0.15) return;
+      var start = parseFloat(video.dataset.start || '0') || 0;
+      var target = start > 0
+        ? Math.min(start + 0.05, Math.max(0, video.duration - 0.05))
+        : Math.min(0.1, video.duration / 2);
+      try { video.currentTime = target; } catch (e) { /* metadata only */ }
+    });
+  }
+  showFirstFrame(homeVideo);
+  showFirstFrame(resVideo);
+
   function take(f) {
     if (!f) return;
     if (!/\.(mp4|mov|m4v)$/i.test(f.name)) { error('Drop an MP4, MOV or M4V file.'); return; }
-    file = f; path.value = ''; error(''); sync();
+    file = f; pickedSize = 0; path.value = ''; error(''); sync();
   }
 
-  // Electron: real file paths, no upload.
-  window.setVideoPath = function (p) {
+  // Desktop: real file paths, no upload. The native drop handler passes the
+  // file size too, so the picker can show it like a browsed file.
+  window.setVideoPath = function (p, sizeBytes) {
     delete zone.dataset.over;
+    if (zone.dataset.state === 'working') return;
     if (!/\.(mp4|mov|m4v)$/i.test(p)) { error('Drop an MP4, MOV or M4V file.'); return; }
-    file = null; picker.value = ''; path.value = p; error(''); sync();
+    file = null; pickedSize = typeof sizeBytes === 'number' && sizeBytes > 0 ? sizeBytes : 0;
+    picker.value = ''; path.value = p; error(''); sync();
+    showHomePreview(p);
+  };
+  // Native drag-and-drop (WebView2) cannot reach the page's HTML5 drag
+  // events, so the desktop host toggles the drop highlight through this.
+  window.__nvidiaFixDrag = function (over) {
+    if (over) {
+      if (zone.dataset.state !== 'working') zone.dataset.over = '';
+    } else {
+      delete zone.dataset.over;
+    }
   };
   function browse() {
     if (api?.pickVideo) {
@@ -97,10 +179,14 @@
     if (zone.dataset.state === 'idle' && !e.target.closest('button')) browse();
   });
   picker.addEventListener('change', function () { take(picker.files[0]); });
-  $('#clear').addEventListener('click', function () { file = null; picker.value = ''; path.value = ''; sync(); });
-  path.addEventListener('input', function () { file = null; error(''); sync(); });
+  $('#clear').addEventListener('click', function () { file = null; pickedSize = 0; picker.value = ''; path.value = ''; clearHomePreview(); sync(); });
+  path.addEventListener('input', function () {
+    file = null; pickedSize = 0; error(''); sync();
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(function () { showHomePreview(path.value); }, 450);
+  });
   var sample = $('#use-sample');
-  if (sample) sample.addEventListener('click', function () { file = null; path.value = sample.dataset.path || ''; sync(); path.focus(); });
+  if (sample) sample.addEventListener('click', function () { file = null; pickedSize = 0; path.value = sample.dataset.path || ''; sync(); path.focus(); showHomePreview(path.value); });
 
   // Drop anywhere on the page.
   ['dragenter', 'dragover'].forEach(function (t) {
@@ -131,6 +217,8 @@
     result.classList.toggle('healthy', isHealthy);
     okMark.hidden = !isHealthy; okNote.hidden = !isHealthy; chip.hidden = isHealthy;
 
+    clearHomePreview();
+    clearResultPreview();
     if (isHealthy) {
       title.textContent = 'No corruption detected.';
       name.textContent = r.original_name || '';
@@ -194,7 +282,14 @@
     $('#res-note').textContent = r.saved_note || '';
     $('#res-dir').textContent = r.output_dir || '';
 
-    caveat.textContent = 'The first ' + tc(c.last_bad_seconds) + " was overwritten in the recorder's file and can't be rebuilt. Only its surviving audio is kept.";
+    var hasAudio = (r.outputs || []).some(function (entry) { return entry.kind === 'audio'; });
+    caveat.textContent = 'The first ' + tc(c.last_bad_seconds) + " was overwritten in the recorder's file and can't be rebuilt." + (hasAudio ? ' Only its surviving audio is kept.' : '');
+
+    if (r.preview_url) {
+      resVideo.src = r.preview_url;
+      resVideo.load();
+      resPreview.hidden = false;
+    }
 
     var list = $('#res-evidence');
     list.innerHTML = '';
@@ -216,8 +311,11 @@
     result.hidden = true;
     home.hidden = false;
     file = null;
+    pickedSize = 0;
     picker.value = '';
     path.value = '';
+    clearResultPreview();
+    clearHomePreview();
     error('');
     sync();
     window.scrollTo(0, 0);
@@ -284,8 +382,10 @@
       return;
     }
 
+    var extras = !includeExtras || includeExtras.checked;
+    homeVideo.pause();
     var off = api.onProgress(function (message) { advanceTo(stepFor(message)); });
-    api.recover({ path: target, fullDecode: full }).then(function (r) {
+    api.recover({ path: target, fullDecode: full, includeExtras: extras }).then(function (r) {
       off(); stop();
       showResult(r);
     }).catch(function (err) {

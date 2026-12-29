@@ -22,7 +22,7 @@ if str(ROOT) not in sys.path:
 
 from tests.helpers import corrupt_middle, make_clip  # noqa: E402
 
-CLI = ROOT / "dist" / "engine" / "cli.js"
+CLI = ROOT / "target" / "release" / ("nvidia-fix.exe" if sys.platform == "win32" else "nvidia-fix")
 
 
 def sha256(path: Path) -> str:
@@ -35,7 +35,7 @@ def sha256(path: Path) -> str:
 
 def run_cli(*args: str) -> subprocess.CompletedProcess:
     proc = subprocess.run(
-        [shutil.which("node") or "node", str(CLI), *args],
+        [str(CLI), *args],
         cwd=str(ROOT),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -84,12 +84,24 @@ def main() -> int:
 
         report = json.loads(Path(paths["report"]).read_text(encoding="utf-8"))
         assert report["recovery"]["video"]["decode_errors"] == 0, report
+
+        only_output = work / "video-only"
+        only = run_cli("fix", str(source), "--out", str(only_output), "--video-only", "--json")
+        only_result = json.loads(only.stdout)
+        assert only_result["status"] == "success", only_result
+        only_paths = only_result["paths"]
+        assert only_paths["video"] and Path(only_paths["video"]).is_file(), only_paths
+        assert only_paths["audio"] is None and only_paths["report"] is None, only_paths
+        only_files = sorted(item.name for item in only_output.iterdir())
+        assert len(only_files) == 1 and only_files[0].endswith(".clean.mp4"), only_files
+
         assert sha256(source) == before, "the input file was modified"
         print(
             "fix OK: "
             f"{video['packets']} packets, "
             f"{video['duration_seconds']:.3f}s, 0 decode errors"
         )
+        print("video-only OK: 1 file on disk, audio/report omitted")
         print("input unchanged: OK")
         return 0
     finally:

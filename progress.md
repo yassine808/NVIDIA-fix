@@ -33,6 +33,9 @@
       harness, TypeScript engine/main/cli).
 - [x] Ship 1.2.2: Open button on saved files, fresh screenshots, new exe, new
       release.
+- [x] 1.3.0: rewrite the app runtime in Rust + WebView2, faster launch (lazy
+      bundled-ffmpeg extraction, no remote font), in-app source/result preview,
+      and the Extra files switch (`--video-only`).
 
 ## Environment rules
 
@@ -40,6 +43,26 @@
   **BelowNormal** priority, `-threads 2` max, and **no GPU/hwaccel** paths.
 
 ## Log
+
+### 2026-12-29 — 1.3.0: Rust rewrite, faster launch, preview, Extra files switch
+
+- Goal: make the app launch faster, preview videos inside the app, and let the
+  user export only the clean video or the clean video + old audio + report.
+- Done: rewrote engine and desktop host in Rust (WebView2 via `wry`/`tao`),
+  embedded `ui/` assets, deleted Electron/TypeScript/Node runtime files. Bundled
+  ffmpeg extraction is lazy (first preview/recovery); removed the remote font.
+  Added loopback Range preview server + home/result `<video>` previews;
+  `previewStart` scans samples backwards to seek the home preview to the clean
+  keyframe on damaged recordings. Added Extra files switch (`includeExtras` /
+  `fix --video-only`). Rebuilt `release\NVIDIA-Fix-1.3.0.exe`.
+- Verified: fmt/clippy clean, `cargo test --all-targets` 20/20; `ci_e2e.py`
+  passes analyze/fix/video-only and input SHA unchanged; real recording
+  `fix --no-full-decode --video-only` → 22,318 packets, 185.981 s, 0 decode
+  errors, 266,260,199 B; smoke UI on synthetic with extras on/off and on real
+  recording (previews 1920x1080, lost 1:54.03 / recovered 3:05.98, 0 errors);
+  bundled exe cold-extracted ffmpeg on first preview and recovered correctly;
+  fresh `docs/screenshots/{home,result}.png`.
+- Next: publish v1.3.0, then build `discord-video`.
 
 ### 2026-12-15 — 1.2.2: Open button, fresh screenshots, release
 

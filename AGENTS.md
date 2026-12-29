@@ -25,10 +25,12 @@ update **Mission log** before you stop working.
 | `recovery/` | Local workspace: input recording + every artifact. Ignored by git. |
 | `recovery/tools/ff/` | Portable ffmpeg/ffprobe 9.0.2 used for decode + stream copy. |
 | `forensics/` | Tracked, no-dependency analysis tools. Run with `PYTHONPATH=forensics`. |
-| `src/engine/` | Recovery engine + CLI (what the app runs). |
-| `src/` | Electron + TypeScript desktop app (main, preload, renderer). |
+| `src/` | Rust recovery engine (`lib.rs` + modules) and CLI (`bin/cli.rs`). |
+| `src/bin/desktop/` | Rust WebView2 desktop host + loopback preview server. |
+| `ui/` | HTML/CSS/JS frontend embedded in the exe (`bridge.js` is the IPC shim). |
 | `build/` | App icon (window, taskbar, favicon). |
-| `tests/` | Unit + real-file tests. |
+| `tests/` | Rust parity tests (`engine.rs`) + Python dev-only helpers. |
+| `scripts/` | Dev/release scripts (`build-release.ps1`, `ci_e2e.py`, `smoke-ui.js`). |
 
 Forensics entry points:
 
@@ -124,7 +126,7 @@ invent overwritten media.
 
 ### Verified deliverable
 
-`npm run engine -- fix` produces
+`cargo run --release --bin nvidia-fix -- fix` produces
 `recovery/out_v2/Arc_Raiders corrupted.clean.mp4` — **185.981 s, 266,260,199 B,
 22,318 packets**, stream-copied from keyframe 13,680 @ 114.031811 s, plus 114.03 s
 of recovered early audio and a JSON report. Verified 2026-10-31: `status:
@@ -161,8 +163,45 @@ not file damage), no unclassified output, no retry attempts needed.
 - [x] Donor hunt over every local drive: **no donor** (see session 4 log).
 - [x] Full-length (300.013 s) rebuild produced and verified — a rebuild, never
       to be published as the original opening (see session 4 log).
+- [x] Rewrite the app runtime in Rust (`src/`, `tests/engine.rs`, `ui/`) with a
+      WebView2 host; delete Electron/Node/TypeScript from the app runtime.
+- [x] 1.3.0: faster launch (lazy bundled-ffmpeg extraction, no remote font or
+      network dependency at startup), in-app source/result previews over a
+      loopback Range server, and an **Extra files** switch (`--video-only`) that
+      exports only the clean video when off.
+- [x] Publish `release/NVIDIA-Fix-1.3.0.exe` + tag/release `v1.3.0`.
 
 ## Mission log
+
+### 2026-12-29 — session 9: 1.3.0, full Rust + WebView2 rewrite, preview and Extra files switch
+
+- The app runtime is now 100% Rust: engine under `src/` (`lib.rs` + modules),
+  CLI `nvidia-fix`, desktop host `nvidia-fix-desktop` (WebView2 through
+  `wry`/`tao`), UI embedded from `ui/`. Electron, TypeScript, `package.json`,
+  `package-lock.json`, `tsconfig.json` and the old Node scripts were deleted.
+- Launch speed: bundled ffmpeg is embedded at build time (`bundle-ffmpeg`) and
+  extracted lazily on the first preview/recovery, not at startup; the remote
+  Google font link was removed (system/Bahnschrift fallback). Warm launch to
+  ready UI measured ~1.0 s.
+- Preview: a loopback `127.0.0.1` HTTP server (`src/bin/desktop/preview.rs`)
+  serves registered files with Range support; home preview calls `previewStart`
+  (fast reverse sample scan) so damaged recordings seek to the first clean
+  keyframe, and the result page previews the recovered MP4.
+- Extra files switch: home screen checkbox `#include_extras` (default on) passes
+  `includeExtras` to `recover`; `ProcessOptions.export_extras=false` skips early
+  audio + JSON report (CLI: `fix --video-only`).
+- Verified: `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D
+  warnings`, `cargo test --all-targets` (20 tests: lib 1, desktop 2, engine 17)
+  clean; `python scripts/ci_e2e.py` passes with `--video-only`; real recording
+  CLI `fix --no-full-decode --video-only` produced 22,318 packets / 185.981 s /
+  0 decode errors, 266,260,199 B; `scripts/smoke-ui.js` passed on a synthetic
+  fixture with extras on (3 files) and off (1 file) and on the real recording
+  (home preview 1920x1080, result preview 1920x1080, lost 1:54.03, recovered
+  3:05.98, 11,000 damaged samples, 0 decode errors); bundled
+  `release/NVIDIA-Fix-1.3.0.exe` tested on a cold `%LOCALAPPDATA%/NVIDIA-Fix/
+  ffmpeg` (extracted on first preview, result verified). Fresh screenshots in
+  `docs/screenshots/home.png` and `result.png` from the real window.
+- Next: tag/release v1.3.0, then start the `discord-video` project.
 
 ### 2026-12-15 — session 8: 1.2.2 shipped (Open button, new exe, new release)
 

@@ -94,6 +94,27 @@ button { font: inherit; cursor: pointer; }
 .check { display: flex; align-items: center; gap: 10px; margin-top: 18px; color: var(--m); cursor: pointer; }
 .check input { width: 18px; height: 18px; accent-color: var(--g); margin: 0; }
 .check span { color: var(--d); }
+.switch-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: var(--m); cursor: pointer; }
+.switch-row input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch {
+  position: relative; width: 38px; height: 20px; flex: none; border-radius: 10px;
+  background: var(--ln); transition: background .15s;
+}
+.switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--m); transition: transform .15s, background .15s;
+}
+.switch-row input:checked + .switch { background: var(--gd); }
+.switch-row input:checked + .switch::after { transform: translateX(18px); background: var(--g2); }
+.switch-row input:focus-visible + .switch { outline: 2px solid var(--t); outline-offset: 3px; }
+.switch-text { display: flex; flex-direction: column; line-height: 1.25; }
+.switch-text b { color: var(--t); font-weight: 600; font-size: 15px; }
+.switch-text span { color: var(--d); font-size: 13px; }
+.preview { background: #000; border: 1px solid var(--ln); border-radius: 2px; overflow: hidden; }
+.preview video { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 210px; background: #000; }
+.preview-cap { display: block; padding: 6px 10px; color: var(--m); font-size: 13px; background: var(--p); }
+.home-preview { margin-top: 14px; max-width: 340px; }
+.res-preview { margin-top: 12px; }
 .notice { margin-bottom: 10px; padding: 10px 14px; font-size: 15px; border-left: 3px solid var(--bad); background: #2a1212; }
 .notice.good { border-color: var(--g); background: #172008; }
 .notice.warn { border-color: var(--warn); background: #2a2308; }
@@ -151,7 +172,7 @@ details li { margin: 4px 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn, .zone, .zone::before, .strip i, .steps li.on::before, .path, .copy, .open {
+  .btn, .zone, .zone::before, .strip i, .steps li.on::before, .path, .copy, .open, .switch, .switch::after {
     animation: none;
     transition: none;
   }

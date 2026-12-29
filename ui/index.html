@@ -2,13 +2,10 @@
 <html lang="en" data-ok="1">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: https://fonts.googleapis.com; font-src 'self' file: https://fonts.gstatic.com; img-src 'self' file: data:; connect-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; font-src 'self' file:; img-src 'self' file: data:; media-src http://127.0.0.1:* blob:; connect-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>nvidia-fix</title>
   <link rel="icon" type="image/png" href="icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -28,6 +25,10 @@
           <li>Get a clean copy</li>
         </ol>
         <p class="safe">Your original is never modified.</p>
+        <div class="preview home-preview" id="home-preview" hidden>
+          <video id="home-video" controls preload="metadata" playsinline></video>
+          <span class="preview-cap">Preview - selected recording</span>
+        </div>
       </div>
 
       <div class="col">
@@ -71,6 +72,14 @@
             <input type="checkbox" name="full_decode" value="1" checked>
             Verify the full video after cutting <span>Slower, recommended</span>
           </label>
+          <label class="switch-row">
+            <input type="checkbox" id="include_extras" checked>
+            <span class="switch" aria-hidden="true"></span>
+            <span class="switch-text">
+              <b>Extra files</b>
+              <span id="extras-state">Final video + old audio + report</span>
+            </span>
+          </label>
         </form>
       </div>
     </main>
@@ -100,6 +109,11 @@
           <summary>How it was verified</summary>
           <ul id="res-evidence"></ul>
         </details>
+
+        <div class="preview res-preview" id="res-preview-wrap" hidden>
+          <video id="res-video" controls preload="metadata" playsinline></video>
+          <span class="preview-cap">Preview - recovered clean video</span>
+        </div>
       </div>
 
       <div class="col">
@@ -129,6 +143,7 @@
     </div>
   </template>
 
+  <script src="bridge.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>
