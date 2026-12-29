@@ -62,7 +62,10 @@
   recording (previews 1920x1080, lost 1:54.03 / recovered 3:05.98, 0 errors);
   bundled exe cold-extracted ffmpeg on first preview and recovered correctly;
   fresh `docs/screenshots/{home,result}.png`.
-- Next: publish v1.3.0, then build `discord-video`.
+- Published: commit `ba97499` on `main`, tag `v1.3.0`, release **v1.3.0**
+  (Latest) with exe (212,591,104 B, SHA-256 `16958EBD…37AA`) + both
+  screenshots.
+- Next: build `discord-video` in its own repo.
 
 ### 2026-12-15 — 1.2.2: Open button, fresh screenshots, release
 

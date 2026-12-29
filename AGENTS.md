@@ -201,7 +201,12 @@ not file damage), no unclassified output, no retry attempts needed.
   `release/NVIDIA-Fix-1.3.0.exe` tested on a cold `%LOCALAPPDATA%/NVIDIA-Fix/
   ffmpeg` (extracted on first preview, result verified). Fresh screenshots in
   `docs/screenshots/home.png` and `result.png` from the real window.
-- Next: tag/release v1.3.0, then start the `discord-video` project.
+- Published: committed `ba97499`, pushed `main`, tagged/pushed `v1.3.0`, and
+  published release **v1.3.0** (Latest) with `NVIDIA-Fix-1.3.0.exe`
+  (212,591,104 B, SHA-256
+  `16958EBD629F1EEFCE0477C8FE7B7BC8E97511DD946AA9043200F543C59037AA`),
+  `home.png` and `result.png`.
+- Next: `discord-video` in its own repo.
 
 ### 2026-12-15 — session 8: 1.2.2 shipped (Open button, new exe, new release)
 
